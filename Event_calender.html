@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event Calendar with Removal</title>
+
+<!-- Bootstrap CSS & jQuery UI for Datepicker -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
+
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg,#e0e7ff,#f9fafb);
+  padding: 30px;
+}
+.calendar-container {
+  max-width: 950px;
+  margin: auto;
+  background: #fff;
+  border-radius: 15px;
+  padding: 30px;
+  box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+}
+.calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.calendar-header h4 {
+  margin: 0;
+  font-weight: 700;
+  color: #333;
+}
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.day-name, .day {
+  text-align: center;
+  padding: 10px 0;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.day-name {
+  font-weight: 700;
+  background: #0d6efd;
+  color: #fff;
+}
+.day {
+  background: #f1f5f9;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s, transform 0.2s;
+}
+.day:hover {
+  background: #dbeafe;
+  transform: scale(1.03);
+}
+.day.event-day {
+  background: #fde68a;
+  color: #000;
+}
+.day.today {
+  border: 2px solid #0d6efd;
+}
+.day span.event-count {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  background: #dc3545;
+  color: #fff;
+  border-radius: 50%;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+}
+#eventForm input {
+  border-radius: 8px;
+}
+#eventForm button {
+  border-radius: 8px;
+}
+.list-group-item {
+  border-radius: 8px !important;
+  margin-bottom: 5px;
+}
+.remove-event {
+  border-radius: 50%;
+}
+</style>
+</head>
+<body>
+
+<div class="calendar-container">
+  <div class="calendar-header">
+    <button class="btn btn-outline-primary" id="prevMonth"><i class="fa fa-arrow-left"></i> Prev</button>
+    <h4 id="monthYear"></h4>
+    <button class="btn btn-outline-primary" id="nextMonth">Next <i class="fa fa-arrow-right"></i></button>
+  </div>
+  
+  <div class="calendar-grid" id="calendarGrid">
+    <!-- Calendar days will be rendered here -->
+  </div>
+
+  <div class="mt-4">
+    <h5 class="fw-bold mb-3"><i class="fa fa-plus-circle"></i> Add Event</h5>
+    <form id="eventForm" class="row g-2">
+      <div class="col-md-4">
+        <input type="text" id="eventDate" class="form-control" placeholder="Select Date" required>
+      </div>
+      <div class="col-md-4">
+        <input type="text" id="eventTitle" class="form-control" placeholder="Event Title" required>
+      </div>
+      <div class="col-md-4">
+        <button type="submit" class="btn btn-success w-100"><i class="fa fa-check"></i> Add Event</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="mt-4">
+    <h5 class="fw-bold mb-3"><i class="fa fa-calendar-alt"></i> Events</h5>
+    <ul class="list-group" id="eventList"></ul>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(function(){
+  $("#eventDate").datepicker({ dateFormat: 'yy-mm-dd' });
+
+  const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  let currentDate = new Date();
+  let events = {};
+
+  function cleanPastEvents(){
+    const today = new Date().toISOString().split('T')[0];
+    for(const date in events){
+      if(date < today){
+        delete events[date];
+      }
+    }
+  }
+
+  function renderCalendar(){
+    cleanPastEvents();
+    const month = currentDate.getMonth();
+    const year = currentDate.getFullYear();
+    $("#monthYear").text(`${monthNames[month]} ${year}`);
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    const $grid = $("#calendarGrid").empty();
+
+    const dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    dayNames.forEach(d=> $grid.append(`<div class="day-name">${d}</div>`));
+
+    for(let i=0;i<firstDay;i++) $grid.append('<div class="day"></div>');
+
+    for(let day=1; day<=daysInMonth; day++){
+      const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      const hasEvent = events[dateStr]?.length > 0;
+      const isToday = dateStr === new Date().toISOString().split('T')[0];
+      $grid.append(`<div class="day ${hasEvent ? 'event-day' : ''} ${isToday?'today':''}" data-date="${dateStr}">
+          ${day} ${hasEvent ? `<span class="event-count">${events[dateStr].length}</span>` : '' }
+      </div>`);
+    }
+  }
+
+  function renderEvents(){
+    cleanPastEvents();
+    const $list = $("#eventList").empty();
+    for(const date in events){
+      events[date].forEach((ev,index)=>{
+        $list.append(`
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span><span class="badge bg-primary me-2">${date}</span>${ev}</span>
+            <button class="btn btn-sm btn-danger remove-event" data-date="${date}" data-index="${index}" title="Remove">
+              <i class="fa fa-trash"></i>
+            </button>
+          </li>
+        `);
+      });
+    }
+  }
+
+  $("#prevMonth").on('click', function(){
+    currentDate.setMonth(currentDate.getMonth()-1);
+    renderCalendar();
+  });
+
+  $("#nextMonth").on('click', function(){
+    currentDate.setMonth(currentDate.getMonth()+1);
+    renderCalendar();
+  });
+
+  $("#eventForm").on('submit', function(e){
+    e.preventDefault();
+    const date = $("#eventDate").val();
+    const title = $("#eventTitle").val().trim();
+    if(!events[date]) events[date]=[];
+    events[date].push(title);
+    $("#eventTitle").val('');
+    renderCalendar();
+    renderEvents();
+  });
+
+  $("#calendarGrid").on('click', '.day.event-day', function(){
+    const date = $(this).data('date');
+    alert(`Events on ${date}:\n- ${events[date].join('\n- ')}`);
+  });
+
+  // Remove event
+  $("#eventList").on('click', '.remove-event', function(){
+    const date = $(this).data('date');
+    const index = $(this).data('index');
+    events[date].splice(index,1);
+    if(events[date].length === 0) delete events[date];
+    renderCalendar();
+    renderEvents();
+  });
+
+  renderCalendar();
+  renderEvents();
+});
+</script>
+
+</body>
+</html>
